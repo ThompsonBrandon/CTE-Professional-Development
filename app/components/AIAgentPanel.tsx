@@ -12,53 +12,57 @@ const pathways: Pathway[] = [
   { id: "culinary", name: "Culinary", description: "" }
 ];
 
+type Template = { id: string; label: string; goal: string };
+
+type UploadSummary = {
+  source: string;
+  pathway_id: string;
+  chunk_count: number;
+  last_uploaded: string | null;
+  cew_tags: Array<{ code: string; label: string }> | null;
+};
+
+type Toolkit = {
+  id: string;
+  pathway_id: string;
+  title: string;
+  content: string;
+  created_at: string;
+};
+
 export default function AIAgentPanel() {
   const [pathwayId, setPathwayId] = useState<PathwayId>("it");
   const [curriculum, setCurriculum] = useState("");
   const [goal, setGoal] = useState("Create a real-world learning scenario for next week.");
   const [result, setResult] = useState("");
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<"full" | "prompts" | "toolkit" | "coplan">(
-    "full"
-  );
+  const [mode, setMode] = useState<"full" | "prompts" | "toolkit" | "coplan">("full");
+
   const [coplanEnabled, setCoplanEnabled] = useState(false);
   const [coplanPathwayId, setCoplanPathwayId] = useState<PathwayId>("auto");
   const [coplanGoal, setCoplanGoal] = useState(
     "Design an interdisciplinary project that connects both pathways."
   );
+
   const [copyStatus, setCopyStatus] = useState("");
   const [difficulty, setDifficulty] = useState<"basic" | "intermediate" | "advanced">(
     "intermediate"
   );
   const [templateId, setTemplateId] = useState("custom");
-  const [customTemplates, setCustomTemplates] = useState<
-    Array<{ id: string; label: string; goal: string }>
-  >([]);
+  const [customTemplates, setCustomTemplates] = useState<Template[]>([]);
   const [templateStatus, setTemplateStatus] = useState("");
+
   const [uploadStatus, setUploadStatus] = useState("");
   const [uploading, setUploading] = useState(false);
-  const [uploadHistory, setUploadHistory] = useState<
-    Array<{
-      source: string;
-      pathway_id: string;
-      chunk_count: number;
-      last_uploaded: string | null;
-      cew_tags: Array<{ code: string; label: string }> | null;
-    }>
-  >([]);
+  const [uploadHistory, setUploadHistory] = useState<UploadSummary[]>([]);
   const [historyStatus, setHistoryStatus] = useState("");
+
   const [toolkitTab, setToolkitTab] = useState<"assistant" | "library">("assistant");
-  const [toolkits, setToolkits] = useState<
-    Array<{ id: string; pathway_id: string; title: string; content: string; created_at: string }>
-  >([]);
+  const [toolkits, setToolkits] = useState<Toolkit[]>([]);
   const [toolkitStatus, setToolkitStatus] = useState("");
 
-  const promptTemplates = [
-    {
-      id: "custom",
-      label: "Custom (write your own)",
-      goal: ""
-    },
+  const promptTemplates: Template[] = [
+    { id: "custom", label: "Custom (write your own)", goal: "" },
     {
       id: "lab",
       label: "45-minute lab with safety checks",
@@ -100,11 +104,51 @@ export default function AIAgentPanel() {
         return;
       }
 
-      setCustomTemplates((data ?? []) as Array<{ id: string; label: string; goal: string }>);
+      setCustomTemplates((data ?? []) as Template[]);
     };
 
     loadTemplates();
   }, []);
+
+  useEffect(() => {
+    const loadUploadHistory = async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) return;
+      const response = await fetch("/api/curriculum/history", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setHistoryStatus(data.error ?? "Failed to load upload history.");
+        return;
+      }
+      setUploadHistory(data.uploads ?? []);
+    };
+
+    loadUploadHistory();
+  }, []);
+
+  useEffect(() => {
+    const loadToolkits = async () => {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) return;
+      const response = await fetch("/api/toolkits/list", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setToolkitStatus(data.error ?? "Failed to load toolkits.");
+        return;
+      }
+      setToolkits(data.toolkits ?? []);
+    };
+
+    if (toolkitTab === "library") {
+      loadToolkits();
+    }
+  }, [toolkitTab]);
 
   const saveTemplate = async () => {
     if (!goal.trim()) return;
@@ -129,50 +173,10 @@ export default function AIAgentPanel() {
       return;
     }
 
-    setCustomTemplates((prev) => [data as { id: string; label: string; goal: string }, ...prev]);
+    setCustomTemplates((prev) => [data as Template, ...prev]);
     setTemplateId(data.id);
     setTemplateStatus("Saved.");
   };
-
-  const loadUploadHistory = async () => {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
-    if (!token) return;
-    const response = await fetch("/api/curriculum/history", {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      setHistoryStatus(data.error ?? "Failed to load upload history.");
-      return;
-    }
-    setUploadHistory(data.uploads ?? []);
-  };
-
-  useEffect(() => {
-    loadUploadHistory();
-  }, []);
-
-  const loadToolkits = async () => {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
-    if (!token) return;
-    const response = await fetch("/api/toolkits/list", {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      setToolkitStatus(data.error ?? "Failed to load toolkits.");
-      return;
-    }
-    setToolkits(data.toolkits ?? []);
-  };
-
-  useEffect(() => {
-    if (toolkitTab === "library") {
-      loadToolkits();
-    }
-  }, [toolkitTab]);
 
   const saveToolkit = async () => {
     if (!result.trim()) return;
@@ -195,7 +199,6 @@ export default function AIAgentPanel() {
       return;
     }
     setToolkitStatus("Toolkit saved.");
-    loadToolkits();
   };
 
   const uploadCurriculum = async (file: File) => {
@@ -226,7 +229,6 @@ export default function AIAgentPanel() {
       setUploadStatus(data.error ?? "Upload failed.");
     } else {
       setUploadStatus(`Uploaded ${data.chunks} chunk(s) for retrieval.`);
-      loadUploadHistory();
     }
     setUploading(false);
   };
