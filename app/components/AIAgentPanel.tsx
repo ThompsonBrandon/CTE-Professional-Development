@@ -21,6 +21,11 @@ export default function AIAgentPanel() {
   const [mode, setMode] = useState<"full" | "prompts" | "toolkit" | "coplan">(
     "full"
   );
+  const [coplanEnabled, setCoplanEnabled] = useState(false);
+  const [coplanPathwayId, setCoplanPathwayId] = useState<PathwayId>("auto");
+  const [coplanGoal, setCoplanGoal] = useState(
+    "Design an interdisciplinary project that connects both pathways."
+  );
   const [copyStatus, setCopyStatus] = useState("");
   const [difficulty, setDifficulty] = useState<"basic" | "intermediate" | "advanced">(
     "intermediate"
@@ -275,8 +280,7 @@ export default function AIAgentPanel() {
         pathwayId,
         curriculum,
         goal: goalWithDifficulty,
-        mode: nextMode
-        ,
+        mode: nextMode,
         coplan: coplanEnabled
           ? { pathwayId: coplanPathwayId, goal: coplanGoal }
           : undefined
@@ -339,7 +343,8 @@ export default function AIAgentPanel() {
           )}
         </div>
       ) : (
-      <div>
+      <>
+        <div>
         <div className="tag">AI Agent</div>
         <h3>Pathway Assistant</h3>
         <p className="note">
@@ -611,12 +616,8 @@ export default function AIAgentPanel() {
         <div className="note">Agent Output</div>
         <pre style={{ whiteSpace: "pre-wrap", margin: 0 }}>{formattedChecklist}</pre>
       </div>
+      </>
     </div>
       )}
   );
 }
-  const [coplanEnabled, setCoplanEnabled] = useState(false);
-  const [coplanPathwayId, setCoplanPathwayId] = useState<PathwayId>("auto");
-  const [coplanGoal, setCoplanGoal] = useState(
-    "Design an interdisciplinary project that connects both pathways."
-  );
