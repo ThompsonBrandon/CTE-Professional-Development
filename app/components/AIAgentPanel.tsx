@@ -249,9 +249,7 @@ export default function AIAgentPanel() {
       return;
     }
     setUploadHistory((prev) =>
-      prev.filter(
-        (item) => !(item.source === source && item.pathway_id === pathway_id)
-      )
+      prev.filter((item) => !(item.source === source && item.pathway_id === pathway_id))
     );
   };
 
