@@ -310,7 +310,7 @@ export default function AIAgentPanel() {
     }
   };
 
-    return (
+  return (
     <div className="panel stack">
       <div className="actions">
         <button
