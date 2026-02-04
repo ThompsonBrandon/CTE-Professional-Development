@@ -343,281 +343,280 @@ export default function AIAgentPanel() {
           )}
         </div>
       ) : (
-      <>
-        <div>
-        <div className="tag">AI Agent</div>
-        <h3>Pathway Assistant</h3>
-        <p className="note">
-          Upload curriculum notes or paste a unit outline and get lesson ideas,
-          scenarios, and tool recommendations.
-        </p>
-      </div>
-      <div className="panel" style={{ background: "#f9f7f2" }}>
-        <div className="note">Scenario Packs</div>
-        <div className="actions">
-          <button
-            className="button secondary"
-            onClick={() =>
-              setGoal(
-                "Create a 5-10 minute bell ringer aligned to this pathway and current unit."
-              )
-            }
-            disabled={loading}
-          >
-            Bell Ringer
-          </button>
-          <button
-            className="button secondary"
-            onClick={() =>
-              setGoal(
-                "Create a 45-60 minute lab activity with materials, steps, and safety checks."
-              )
-            }
-            disabled={loading}
-          >
-            Lab Activity
-          </button>
-          <button
-            className="button secondary"
-            onClick={() =>
-              setGoal("Create a project brief for a 1-2 week work-based learning project.")
-            }
-            disabled={loading}
-          >
-            Project Brief
-          </button>
-          <button
-            className="button secondary"
-            onClick={() =>
-              setGoal(
-                "Create an assessment rubric with 4-6 criteria and performance levels."
-              )
-            }
-            disabled={loading}
-          >
-            Assessment Rubric
-          </button>
-        </div>
-      </div>
-      <label className="note">Pathway</label>
-      <select
-        className="select"
-        value={pathwayId}
-        onChange={(event) => setPathwayId(event.target.value as PathwayId)}
-      >
-        {pathways.map((pathway) => (
-          <option key={pathway.id} value={pathway.id}>
-            {pathway.name}
-          </option>
-        ))}
-      </select>
-      <label className="note">Curriculum copy</label>
-      <textarea
-        className="textarea"
-        placeholder="Paste unit goals, standards, or weekly plan..."
-        value={curriculum}
-        onChange={(event) => setCurriculum(event.target.value)}
-      />
-      <div className="note">
-        Or upload a curriculum file (PDF, DOCX, TXT). We will index it for retrieval.
-      </div>
-      <input
-        className="input"
-        type="file"
-        accept=".pdf,.docx,.txt"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) uploadCurriculum(file);
-        }}
-        disabled={uploading}
-      />
-      {uploadStatus ? <div className="note">{uploadStatus}</div> : null}
-      <div className="panel" style={{ background: "#f9f7f2" }}>
-        <div className="note">Upload history</div>
-        {historyStatus ? <div className="note">{historyStatus}</div> : null}
-        {uploadHistory.length === 0 ? (
-          <div className="note">No uploads yet.</div>
-        ) : (
-          uploadHistory.map((item) => (
-            <div key={`${item.source}-${item.pathway_id}`} className="feed-item">
-              <div className="badge">
-                {item.pathway_id.toUpperCase()} · {item.chunk_count} chunks
-              </div>
-              <div>{item.source}</div>
-              <div className="note">
-                Last uploaded:{" "}
-                {item.last_uploaded
-                  ? new Date(item.last_uploaded).toLocaleString()
-                  : "Unknown"}
-              </div>
-              {item.cew_tags && item.cew_tags.length > 0 ? (
-                <div className="note">
-                  CEW tags: {item.cew_tags.map((tag) => `${tag.code}`).join(", ")}
-                </div>
-              ) : null}
-              <div className="actions">
-                <button
-                  className="button secondary"
-                  onClick={() => deleteUpload(item.source, item.pathway_id)}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-      <label className="note">Goal</label>
-      <label className="note">Prompt Template</label>
-      <select
-        className="select"
-        value={templateId}
-        onChange={(event) => {
-          const nextId = event.target.value;
-          setTemplateId(nextId);
-          const template = allTemplates.find((item) => item.id === nextId);
-          if (template && template.goal) {
-            setGoal(template.goal);
-          }
-        }}
-      >
-        {allTemplates.map((template) => (
-          <option key={template.id} value={template.id}>
-            {template.label}
-          </option>
-        ))}
-      </select>
-      <input
-        className="input"
-        value={goal}
-        onChange={(event) => setGoal(event.target.value)}
-      />
-      <div className="note">
-        Tip: Start with a time window and goal. Example: “Create a 30-minute lab on
-        electrical diagnostics with a safety checklist and a 3-point rubric.”
-      </div>
-      <div className="actions">
-        <button className="button secondary" onClick={saveTemplate} disabled={!goal.trim()}>
-          Save as new template
-        </button>
-        {templateStatus ? <span className="note">{templateStatus}</span> : null}
-      </div>
-      <label className="note">Difficulty Level</label>
-      <select
-        className="select"
-        value={difficulty}
-        onChange={(event) =>
-          setDifficulty(event.target.value as "basic" | "intermediate" | "advanced")
-        }
-      >
-        <option value="basic">Basic</option>
-        <option value="intermediate">Intermediate</option>
-        <option value="advanced">Advanced</option>
-      </select>
-      <div className="actions">
-        <button
-          className="button"
-          onClick={() => runAgent("full")}
-          disabled={loading}
-        >
-          Generate full response
-        </button>
-        <button
-          className="button secondary"
-          onClick={() => runAgent("toolkit")}
-          disabled={loading}
-        >
-          Workplace toolkit
-        </button>
-        <button
-          className="button secondary"
-          onClick={() => runAgent("prompts")}
-          disabled={loading}
-        >
-          Generate teacher prompts
-        </button>
-        <button
-          className="button secondary"
-          onClick={() => runAgent("coplan")}
-          disabled={loading}
-        >
-          Co-plan project
-        </button>
-        <button
-          className="button secondary"
-          onClick={async () => {
-            const { data: sessionData } = await supabase.auth.getSession();
-            const token = sessionData.session?.access_token;
-            if (!token) return;
-            await fetch("/api/posts/create", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`
-              },
-              body: JSON.stringify({
-                body: result,
-                pathway_id: pathwayId,
-                secondary_pathway_id: coplanEnabled ? coplanPathwayId : null,
-                category: "resource"
-              })
-            });
-          }}
-          disabled={!result || mode !== "coplan"}
-        >
-          Post co-plan to feed
-        </button>
-        <button
-          className="button secondary"
-          onClick={saveToolkit}
-          disabled={!result || mode !== "toolkit"}
-        >
-          Save toolkit
-        </button>
-        <button className="button secondary" onClick={copyPrompts} disabled={!result}>
-          Copy prompts
-        </button>
-        {copyStatus ? <span className="note">{copyStatus}</span> : null}
-      </div>
-      <div className="panel" style={{ background: "#f9f7f2" }}>
-        <div className="note">Co-planning Mode</div>
-        <label className="note">
-          <input
-            type="checkbox"
-            checked={coplanEnabled}
-            onChange={(event) => setCoplanEnabled(event.target.checked)}
-          />{" "}
-          Enable interdisciplinary co-planning
-        </label>
-        {coplanEnabled ? (
-          <div className="stack">
-            <label className="note">Second pathway</label>
-            <select
-              className="select"
-              value={coplanPathwayId}
-              onChange={(event) => setCoplanPathwayId(event.target.value as PathwayId)}
-            >
-              {pathways.map((pathway) => (
-                <option key={pathway.id} value={pathway.id}>
-                  {pathway.name}
-                </option>
-              ))}
-            </select>
-            <label className="note">Co-plan goal</label>
-            <input
-              className="input"
-              value={coplanGoal}
-              onChange={(event) => setCoplanGoal(event.target.value)}
-            />
+        <div className="stack">
+          <div>
+            <div className="tag">AI Agent</div>
+            <h3>Pathway Assistant</h3>
+            <p className="note">
+              Upload curriculum notes or paste a unit outline and get lesson ideas,
+              scenarios, and tool recommendations.
+            </p>
           </div>
-        ) : null}
-      </div>
-      <div className="panel" style={{ background: "#f9f7f2" }}>
-        <div className="note">Agent Output</div>
-        <pre style={{ whiteSpace: "pre-wrap", margin: 0 }}>{formattedChecklist}</pre>
-      </div>
-      </>
-    </div>
+          <div className="panel" style={{ background: "#f9f7f2" }}>
+            <div className="note">Scenario Packs</div>
+            <div className="actions">
+              <button
+                className="button secondary"
+                onClick={() =>
+                  setGoal(
+                    "Create a 5-10 minute bell ringer aligned to this pathway and current unit."
+                  )
+                }
+                disabled={loading}
+              >
+                Bell Ringer
+              </button>
+              <button
+                className="button secondary"
+                onClick={() =>
+                  setGoal(
+                    "Create a 45-60 minute lab activity with materials, steps, and safety checks."
+                  )
+                }
+                disabled={loading}
+              >
+                Lab Activity
+              </button>
+              <button
+                className="button secondary"
+                onClick={() =>
+                  setGoal("Create a project brief for a 1-2 week work-based learning project.")
+                }
+                disabled={loading}
+              >
+                Project Brief
+              </button>
+              <button
+                className="button secondary"
+                onClick={() =>
+                  setGoal(
+                    "Create an assessment rubric with 4-6 criteria and performance levels."
+                  )
+                }
+                disabled={loading}
+              >
+                Assessment Rubric
+              </button>
+            </div>
+          </div>
+          <label className="note">Pathway</label>
+          <select
+            className="select"
+            value={pathwayId}
+            onChange={(event) => setPathwayId(event.target.value as PathwayId)}
+          >
+            {pathways.map((pathway) => (
+              <option key={pathway.id} value={pathway.id}>
+                {pathway.name}
+              </option>
+            ))}
+          </select>
+          <label className="note">Curriculum copy</label>
+          <textarea
+            className="textarea"
+            placeholder="Paste unit goals, standards, or weekly plan..."
+            value={curriculum}
+            onChange={(event) => setCurriculum(event.target.value)}
+          />
+          <div className="note">
+            Or upload a curriculum file (PDF, DOCX, TXT). We will index it for retrieval.
+          </div>
+          <input
+            className="input"
+            type="file"
+            accept=".pdf,.docx,.txt"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) uploadCurriculum(file);
+            }}
+            disabled={uploading}
+          />
+          {uploadStatus ? <div className="note">{uploadStatus}</div> : null}
+          <div className="panel" style={{ background: "#f9f7f2" }}>
+            <div className="note">Upload history</div>
+            {historyStatus ? <div className="note">{historyStatus}</div> : null}
+            {uploadHistory.length === 0 ? (
+              <div className="note">No uploads yet.</div>
+            ) : (
+              uploadHistory.map((item) => (
+                <div key={`${item.source}-${item.pathway_id}`} className="feed-item">
+                  <div className="badge">
+                    {item.pathway_id.toUpperCase()} · {item.chunk_count} chunks
+                  </div>
+                  <div>{item.source}</div>
+                  <div className="note">
+                    Last uploaded:{" "}
+                    {item.last_uploaded
+                      ? new Date(item.last_uploaded).toLocaleString()
+                      : "Unknown"}
+                  </div>
+                  {item.cew_tags && item.cew_tags.length > 0 ? (
+                    <div className="note">
+                      CEW tags: {item.cew_tags.map((tag) => `${tag.code}`).join(", ")}
+                    </div>
+                  ) : null}
+                  <div className="actions">
+                    <button
+                      className="button secondary"
+                      onClick={() => deleteUpload(item.source, item.pathway_id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          <label className="note">Goal</label>
+          <label className="note">Prompt Template</label>
+          <select
+            className="select"
+            value={templateId}
+            onChange={(event) => {
+              const nextId = event.target.value;
+              setTemplateId(nextId);
+              const template = allTemplates.find((item) => item.id === nextId);
+              if (template && template.goal) {
+                setGoal(template.goal);
+              }
+            }}
+          >
+            {allTemplates.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.label}
+              </option>
+            ))}
+          </select>
+          <input
+            className="input"
+            value={goal}
+            onChange={(event) => setGoal(event.target.value)}
+          />
+          <div className="note">
+            Tip: Start with a time window and goal. Example: “Create a 30-minute lab on
+            electrical diagnostics with a safety checklist and a 3-point rubric.”
+          </div>
+          <div className="actions">
+            <button className="button secondary" onClick={saveTemplate} disabled={!goal.trim()}>
+              Save as new template
+            </button>
+            {templateStatus ? <span className="note">{templateStatus}</span> : null}
+          </div>
+          <label className="note">Difficulty Level</label>
+          <select
+            className="select"
+            value={difficulty}
+            onChange={(event) =>
+              setDifficulty(event.target.value as "basic" | "intermediate" | "advanced")
+            }
+          >
+            <option value="basic">Basic</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+          </select>
+          <div className="actions">
+            <button
+              className="button"
+              onClick={() => runAgent("full")}
+              disabled={loading}
+            >
+              Generate full response
+            </button>
+            <button
+              className="button secondary"
+              onClick={() => runAgent("toolkit")}
+              disabled={loading}
+            >
+              Workplace toolkit
+            </button>
+            <button
+              className="button secondary"
+              onClick={() => runAgent("prompts")}
+              disabled={loading}
+            >
+              Generate teacher prompts
+            </button>
+            <button
+              className="button secondary"
+              onClick={() => runAgent("coplan")}
+              disabled={loading}
+            >
+              Co-plan project
+            </button>
+            <button
+              className="button secondary"
+              onClick={async () => {
+                const { data: sessionData } = await supabase.auth.getSession();
+                const token = sessionData.session?.access_token;
+                if (!token) return;
+                await fetch("/api/posts/create", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                  },
+                  body: JSON.stringify({
+                    body: result,
+                    pathway_id: pathwayId,
+                    secondary_pathway_id: coplanEnabled ? coplanPathwayId : null,
+                    category: "resource"
+                  })
+                });
+              }}
+              disabled={!result || mode !== "coplan"}
+            >
+              Post co-plan to feed
+            </button>
+            <button
+              className="button secondary"
+              onClick={saveToolkit}
+              disabled={!result || mode !== "toolkit"}
+            >
+              Save toolkit
+            </button>
+            <button className="button secondary" onClick={copyPrompts} disabled={!result}>
+              Copy prompts
+            </button>
+            {copyStatus ? <span className="note">{copyStatus}</span> : null}
+          </div>
+          <div className="panel" style={{ background: "#f9f7f2" }}>
+            <div className="note">Co-planning Mode</div>
+            <label className="note">
+              <input
+                type="checkbox"
+                checked={coplanEnabled}
+                onChange={(event) => setCoplanEnabled(event.target.checked)}
+              />{" "}
+              Enable interdisciplinary co-planning
+            </label>
+            {coplanEnabled ? (
+              <div className="stack">
+                <label className="note">Second pathway</label>
+                <select
+                  className="select"
+                  value={coplanPathwayId}
+                  onChange={(event) => setCoplanPathwayId(event.target.value as PathwayId)}
+                >
+                  {pathways.map((pathway) => (
+                    <option key={pathway.id} value={pathway.id}>
+                      {pathway.name}
+                    </option>
+                  ))}
+                </select>
+                <label className="note">Co-plan goal</label>
+                <input
+                  className="input"
+                  value={coplanGoal}
+                  onChange={(event) => setCoplanGoal(event.target.value)}
+                />
+              </div>
+            ) : null}
+          </div>
+          <div className="panel" style={{ background: "#f9f7f2" }}>
+            <div className="note">Agent Output</div>
+            <pre style={{ whiteSpace: "pre-wrap", margin: 0 }}>{formattedChecklist}</pre>
+          </div>
+        </div>
       )}
   );
 }
