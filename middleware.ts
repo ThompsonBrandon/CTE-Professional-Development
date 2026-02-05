@@ -6,7 +6,11 @@ const PROTECTED_PATHS = ["/", "/admin", "/api"];
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (pathname.startsWith("/gate") || pathname.startsWith("/_next")) {
+  if (
+    pathname.startsWith("/gate") ||
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/api/gate/login")
+  ) {
     return NextResponse.next();
   }
 
