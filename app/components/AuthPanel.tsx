@@ -49,8 +49,7 @@ export default function AuthPanel() {
         <div className="tag">Access</div>
         <h3>Teacher Sign-In</h3>
         <p className="note">
-          MVP uses SSO. In production, restrict access to Milton Hershey School
-          domains.
+          Optional sign-in enables uploads, saved toolkits, and personalized history.
         </p>
       </div>
       {email ? (

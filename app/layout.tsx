@@ -1,8 +1,21 @@
 import "../styles/globals.css";
+import { Fraunces, Manrope } from "next/font/google";
+
+const bodyFont = Manrope({
+  subsets: ["latin"],
+  variable: "--font-body",
+  display: "swap"
+});
+
+const displayFont = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap"
+});
 
 export const metadata = {
-  title: "CTE Network MVP",
-  description: "Career & Technical Education teacher network"
+  title: "MHS CTE AI Agent Dashboard",
+  description: "AI agent for Milton Hershey School CTE teachers"
 };
 
 export default function RootLayout({
@@ -12,7 +25,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className={`${bodyFont.variable} ${displayFont.variable}`}>{children}</body>
     </html>
   );
 }

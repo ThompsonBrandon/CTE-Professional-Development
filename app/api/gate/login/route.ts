@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   response.cookies.set("mhs_gate", "ok", {
     httpOnly: true,
     sameSite: "lax",
-    secure: true,
+    secure: process.env.NODE_ENV === "production",
     maxAge: 60 * 60 * 12,
     path: "/"
   });
