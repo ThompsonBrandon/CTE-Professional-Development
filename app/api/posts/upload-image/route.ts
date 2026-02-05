@@ -5,7 +5,13 @@ import { requireUser } from "../../../../lib/userAuth";
 
 export const runtime = "nodejs";
 
-const openai = new OpenAI();
+const isDemoMode = process.env.DEMO_MODE === "true";
+
+const createOpenAI = () => {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return null;
+  return new OpenAI({ apiKey });
+};
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 const toDataUrl = async (file: File) => {
@@ -21,7 +27,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: auth.error }, { status: 401 });
   }
 
-  if (!process.env.OPENAI_API_KEY) {
+  const openai = isDemoMode ? null : createOpenAI();
+  if (!isDemoMode && !openai) {
     return NextResponse.json({ error: "Missing OPENAI_API_KEY" }, { status: 500 });
   }
 
@@ -36,13 +43,15 @@ export async function POST(request: Request) {
   }
 
   const dataUrl = await toDataUrl(file);
-  const moderation = await openai.moderations.create({
-    model: "omni-moderation-latest",
-    input: [{ type: "image_url", image_url: { url: dataUrl } }]
-  });
+  if (openai) {
+    const moderation = await openai.moderations.create({
+      model: "omni-moderation-latest",
+      input: [{ type: "image_url", image_url: { url: dataUrl } }]
+    });
 
-  if (moderation.results[0]?.flagged) {
-    return NextResponse.json({ error: "Image failed content moderation." }, { status: 400 });
+    if (moderation.results[0]?.flagged) {
+      return NextResponse.json({ error: "Image failed content moderation." }, { status: 400 });
+    }
   }
 
   const fileExt = file.name.split(".").pop() ?? "jpg";

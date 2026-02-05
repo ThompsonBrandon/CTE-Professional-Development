@@ -5,7 +5,13 @@ import { requireUser } from "../../../../lib/userAuth";
 
 export const runtime = "nodejs";
 
-const openai = new OpenAI();
+const isDemoMode = process.env.DEMO_MODE === "true";
+
+const createOpenAI = () => {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return null;
+  return new OpenAI({ apiKey });
+};
 
 type EditPostRequest = {
   id: string;
@@ -19,7 +25,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: auth.error }, { status: 401 });
   }
 
-  if (!process.env.OPENAI_API_KEY) {
+  const openai = isDemoMode ? null : createOpenAI();
+  if (!isDemoMode && !openai) {
     return NextResponse.json({ error: "Missing OPENAI_API_KEY" }, { status: 500 });
   }
 
@@ -42,13 +49,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
-  const moderation = await openai.moderations.create({
-    model: "omni-moderation-latest",
-    input: [{ type: "text", text: body.body }]
-  });
+  if (openai) {
+    const moderation = await openai.moderations.create({
+      model: "omni-moderation-latest",
+      input: [{ type: "text", text: body.body }]
+    });
 
-  if (moderation.results[0]?.flagged) {
-    return NextResponse.json({ error: "Post failed content moderation." }, { status: 400 });
+    if (moderation.results[0]?.flagged) {
+      return NextResponse.json({ error: "Post failed content moderation." }, { status: 400 });
+    }
   }
 
   const { error } = await supabaseServer
