@@ -16,7 +16,13 @@ type IngestRequest = {
   dryRun?: boolean;
 };
 
-const openai = new OpenAI();
+const isDemoMode = process.env.DEMO_MODE === "true";
+
+const createOpenAI = () => {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return null;
+  return new OpenAI({ apiKey });
+};
 const MAX_DOCS = 200;
 const MAX_CONTENT_CHARS = 8000;
 const EMBED_BATCH_SIZE = 25;
@@ -56,7 +62,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ validated: body.docs.length });
   }
 
-  if (!process.env.OPENAI_API_KEY) {
+  if (isDemoMode || !process.env.OPENAI_API_KEY) {
+    return NextResponse.json({
+      inserted: 0,
+      failed: 0,
+      failures: [],
+      demo: true
+    });
+  }
+
+  const openai = createOpenAI();
+  if (!openai) {
     return NextResponse.json({ error: "Missing OPENAI_API_KEY" }, { status: 500 });
   }
 

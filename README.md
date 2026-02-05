@@ -8,6 +8,10 @@ Minimal Next.js + Supabase starter for a teacher-facing CTE network.
 3. Create the Supabase tables (see SQL below).
 4. Run `npm install` and `npm run dev`.
 
+## Demo Mode (No OpenAI Costs)
+Set `DEMO_MODE=true` in `.env.local` to use built-in demo outputs and skip OpenAI calls.
+This is ideal for pilot testing without any API usage.
+
 ## Access Gate (Password)
 Set `GATE_PASSWORD` in `.env.local` (currently `MHSSpartans1908`) to require a single entry password.
 

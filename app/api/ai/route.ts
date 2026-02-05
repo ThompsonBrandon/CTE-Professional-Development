@@ -7,7 +7,124 @@ import { PathwayId } from "../../../types";
 
 export const runtime = "nodejs";
 
-const openai = new OpenAI();
+const isDemoMode = process.env.DEMO_MODE === "true";
+
+const createOpenAI = () => {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return null;
+  return new OpenAI({ apiKey });
+};
+
+const pathwayLabels: Record<PathwayId, string> = {
+  auto: "Automotive Technology",
+  it: "Information Technology",
+  health: "Health Sciences",
+  construction: "Construction Trades",
+  culinary: "Culinary Arts"
+};
+
+const buildPromptPack = (pathway: string, goal: string) => {
+  return [
+    `Discussion: What does professional-quality work look like for ${pathway}?`,
+    `Discussion: Which steps in ${goal} require human judgment?`,
+    `Discussion: How can AI help organize evidence without replacing thinking?`,
+    `Discussion: What safety or compliance checks are non-negotiable?`,
+    `Discussion: Which tools would a supervisor expect you to use on day one?`,
+    `Discussion: How would you explain your process to a client or manager?`,
+    `Reflection: What part of the workflow felt most challenging?`,
+    `Reflection: Where did AI support your planning or documentation?`,
+    `Reflection: What did you verify manually?`,
+    `Reflection: How would you improve your process next time?`,
+    `Assignment: Draft a professional checklist for the task.`,
+    `Assignment: Create a quality-control rubric with 4 criteria.`,
+    `Assignment: Summarize risks and mitigation steps.`,
+    `Assignment: Write a short reflection on AI use in the workflow.`
+  ];
+};
+
+const buildDemoOutput = (mode: AgentRequest["mode"], pathwayId: PathwayId, goal: string) => {
+  const pathway = pathwayLabels[pathwayId];
+  const prompts = buildPromptPack(pathway, goal);
+
+  if (mode === "prompts") {
+    return `Teacher Prompt Pack\n- ${prompts.join("\n- ")}`;
+  }
+
+  if (mode === "toolkit") {
+    return `1) Workplace Toolkit (Demo)
+- Digital checklist builder
+- Job-site photo documentation app
+- Safety compliance log
+- Troubleshooting decision tree
+- Inventory tracker
+- Client communication script
+- AI summary assistant (draft only)
+- Quality assurance rubric
+
+2) Quick How-To Resources (Demo)
+- “How to document evidence of work”
+- “How to ask AI for draft notes”
+- “How to verify AI output”
+- “How to align to industry standards”
+- “How to present findings”
+
+3) Classroom Implementation Tips
+- Model the workflow before students begin.
+- Require a human verification step.
+- End with a reflection on AI usage.`;
+  }
+
+  if (mode === "coplan") {
+    return `1) Interdisciplinary Project Title
+Dual-Pathway Service Plan
+
+2) Shared Driving Question
+How can students deliver a professional service experience using real industry workflows?
+
+3) Role Split by Pathway
+- ${pathway}: lead technical execution and documentation.
+- Partner pathway: coordinate client-facing deliverables and safety checks.
+- Joint team: review AI-generated drafts and confirm accuracy.
+
+4) Milestones
+- Define scope and success criteria.
+- Collect evidence and produce drafts.
+- Conduct peer review and revision.
+- Present final deliverables.
+
+5) Assessment Evidence
+- Workflow checklist
+- Draft + revision log
+- Final presentation
+
+6) Teacher Prompt Pack
+- ${prompts.slice(0, 6).join("\n- ")}`;
+  }
+
+  return `1) Scenario Title
+Professional Workflow Simulation for ${pathway}
+
+2) Scenario Summary
+Students take on the role of entry-level professionals completing a real workplace task.
+They must use AI to draft planning notes, then verify accuracy and document decisions.
+The activity emphasizes safety, quality checks, and client communication.
+
+3) Student Tasks
+- Build a step-by-step workflow aligned to the task.
+- Use AI to draft documentation, then correct it using evidence.
+- Produce a final deliverable that meets industry expectations.
+
+4) Assessment Evidence
+- Workflow checklist and verification notes.
+- Final deliverable + reflection on AI use.
+
+5) Safety/Appropriateness Notes
+- Require teacher approval before tools or equipment use.
+- Emphasize privacy and data handling rules.
+
+6) Teacher Prompt Pack
+- ${prompts.slice(0, 8).join("\n- ")}`;
+};
 
 type AgentRequest = {
   pathwayId: PathwayId;
@@ -36,12 +153,16 @@ export async function POST(request: Request) {
   const body = (await request.json()) as AgentRequest;
   const systemPrompt = scenarioPrompt(body.pathwayId);
 
-  if (!process.env.OPENAI_API_KEY) {
-    const fallback = `${systemPrompt}\n\nTODO: Configure OPENAI_API_KEY to enable live AI responses.`;
-    return NextResponse.json({ output: fallback });
+  if (isDemoMode || !process.env.OPENAI_API_KEY) {
+    const demoOutput = buildDemoOutput(body.mode ?? "full", body.pathwayId, body.goal);
+    return NextResponse.json({ output: demoOutput, demo: true });
   }
 
   try {
+    const openai = createOpenAI();
+    if (!openai) {
+      return NextResponse.json({ output: "Missing OPENAI_API_KEY." }, { status: 500 });
+    }
     const embeddingResponse = await openai.embeddings.create({
       model: process.env.OPENAI_EMBEDDING_MODEL ?? "text-embedding-3-small",
       input: `${body.goal}\n${body.curriculum}`.slice(0, 3000)

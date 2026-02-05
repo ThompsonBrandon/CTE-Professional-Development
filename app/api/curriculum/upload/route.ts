@@ -8,7 +8,13 @@ import { mapCEWTags } from "../../../../lib/standards/pa_cew";
 
 export const runtime = "nodejs";
 
-const openai = new OpenAI();
+const isDemoMode = process.env.DEMO_MODE === "true";
+
+const createOpenAI = () => {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return null;
+  return new OpenAI({ apiKey });
+};
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const CHUNK_SIZE = 1200;
 const EMBED_BATCH_SIZE = 25;
@@ -51,10 +57,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: auth.error }, { status: 401 });
   }
 
-  if (!process.env.OPENAI_API_KEY) {
-    return NextResponse.json({ error: "Missing OPENAI_API_KEY" }, { status: 500 });
-  }
-
   const form = await request.formData();
   const file = form.get("file");
   const pathwayId = form.get("pathway_id")?.toString() ?? "it";
@@ -78,14 +80,21 @@ export async function POST(request: Request) {
   const cewTags = mapCEWTags(text);
   const chunks = chunkText(text);
   const model = process.env.OPENAI_EMBEDDING_MODEL ?? "text-embedding-3-small";
+  const openai = isDemoMode ? null : createOpenAI();
+
+  if (!isDemoMode && !openai) {
+    return NextResponse.json({ error: "Missing OPENAI_API_KEY" }, { status: 500 });
+  }
 
   let inserted = 0;
   for (let i = 0; i < chunks.length; i += EMBED_BATCH_SIZE) {
     const batch = chunks.slice(i, i + EMBED_BATCH_SIZE);
-    const embeddingResponse = await openai.embeddings.create({
-      model,
-      input: batch
-    });
+    const embeddingResponse = openai
+      ? await openai.embeddings.create({
+          model,
+          input: batch
+        })
+      : null;
 
     const rows = batch.map((content, index) => ({
       content,
@@ -96,7 +105,7 @@ export async function POST(request: Request) {
         user_id: auth.user.id,
         cew_tags: cewTags
       },
-      embedding: embeddingResponse.data[index].embedding
+      embedding: embeddingResponse ? embeddingResponse.data[index].embedding : null
     }));
 
     const { error } = await supabaseServer.from("documents").insert(rows);
