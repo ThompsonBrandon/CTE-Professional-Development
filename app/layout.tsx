@@ -14,8 +14,8 @@ const displayFont = Fraunces({
 });
 
 export const metadata = {
-  title: "MHS CTE AI Agent Dashboard",
-  description: "AI agent for Milton Hershey School CTE teachers"
+  title: "MHS CTE AI Professional Learning Studio",
+  description: "Interactive AI professional development for Milton Hershey School CTE teachers"
 };
 
 export default function RootLayout({
